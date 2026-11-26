@@ -9,7 +9,9 @@ Scripts and other tools can read the sysctls directly (none of this goes into SM
 |---|---|
 | `kern.nvgputemp` `nvgpupower` `nvgpufan` `nvgutil` | temperature, average power, fan RPM, utilisation |
 | `kern.nvgvramused` `nvgvramtotal` | VRAM used / total (MB) |
-| `kern.nvggpcclk` `nvgdramclk` `nvgpstate` | core clock, memory clock, p-state |
+| `kern.nvggpcclk` `nvgdramclk` | core clock, memory clock (MHz) |
+| `kern.nvgpstate` | current P-state as a number: 0 = P0, 8 = P8. Up to 2.3 this was the driver's raw bitmask (P0 = `0x1`, P8 = `0x100`) |
+| `kern.nvgpstateidx` | always 1, meaning `nvgpstate` is a number; builds without this key publish the bitmask |
 | `kern.nvgutilfb` `nvgutilenc` `nvgutildec` | memory-bandwidth / encoder / decoder utilisation |
 | `kern.nvgutiljpg` `nvgutilofa` | JPEG / optical-flow engine utilisation |
 | `kern.nvgpufanraw` `nvgpufancount` | raw RPM of the 16 fan slots, number of controllers |
@@ -19,6 +21,9 @@ Scripts and other tools can read the sysctls directly (none of this goes into SM
 | `kern.nvgpucmd` | 1 = issue RM control commands; 0 = RUSD only (writable, for diagnosis) |
 | `kern.nvgpuvramtemp` | VRAM temperature in °C (0 when the card reports none) |
 | `kern.nvgputhermstat` `nvgputhermcount` `nvgputhermraw` | driver-side thermal sensor probe |
+
+Scripts that read `nvgpstate` the old way (treating `0x1` as P0) should check `kern.nvgpstateidx` first: if it
+exists and is 1, use the value as is; otherwise take the position of the lowest set bit.
 
 `nvgputhermstat` is 1 when the driver accepted the thermal query and `nvgputhermcount` is the sensor count
 (1 on this GB203: the GPU sensor only).
