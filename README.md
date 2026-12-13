@@ -73,7 +73,7 @@ macOS 27 尚未支持：只在 macOS 15 / 26 上验证过，升级到 27 后 kex
 
 | 驱动版本 | 状态 | 绑定表 |
 |---|---|---|
-| 2.5.4 – 3.2 | ✅ | 内置 16 张，按二进制自动匹配 |
+| 2.5.4 – 3.2 | ✅ | 内置 17 张（本分支另加 3.0.3-nvk），按二进制自动匹配 |
 | 其他版本 | 自适应 | 没有表时读盘解析（默认开启），读不出就拒绝绑定 |
 
 这一段覆盖了上游的 2.6.x / 2.7.x / 2.8 / 2.8.1 / 2.9 / 3.0 / 3.1 / 3.2，以及 fork 链上的
@@ -220,7 +220,7 @@ iStat Menus 的 GPU 面板会把百分比键当成独立记录多显示一条风
 | `kern.nvgputemp` `nvgpupower` `nvgpufan` `nvgutil` | 温度、平均功耗、风扇转速、利用率 |
 | `kern.nvgvramused` `nvgvramtotal` | 显存已用 / 总量（MB） |
 | `kern.nvggpcclk` `nvgdramclk` | 核心频率、显存频率（MHz） |
-| `kern.nvgpstate` | 当前 P-State 的序号：0 = P0，8 = P8。2.3 及以前发布的是驱动原样返回的位掩码（P0 = `0x1`，P8 = `0x100`） |
+| `kern.nvgpstate` | 当前 P-State 的序号：0 = P0，8 = P8。上游版本（含 2.6）发布的是驱动原样返回的位掩码（P0 = `0x1`，P8 = `0x100`） |
 | `kern.nvgpstateidx` | 恒为 1，表示 `nvgpstate` 是序号；不存在这个键的旧版本发布的是位掩码 |
 | `kern.nvgutilfb` `nvgutilenc` `nvgutildec` | 显存带宽 / 编码 / 解码利用率 |
 | `kern.nvgutiljpg` `nvgutilofa` | JPEG / 光流引擎利用率 |

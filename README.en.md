@@ -10,7 +10,7 @@ Scripts and other tools can read the sysctls directly (none of this goes into SM
 | `kern.nvgputemp` `nvgpupower` `nvgpufan` `nvgutil` | temperature, average power, fan RPM, utilisation |
 | `kern.nvgvramused` `nvgvramtotal` | VRAM used / total (MB) |
 | `kern.nvggpcclk` `nvgdramclk` | core clock, memory clock (MHz) |
-| `kern.nvgpstate` | current P-state as a number: 0 = P0, 8 = P8. Up to 2.3 this was the driver's raw bitmask (P0 = `0x1`, P8 = `0x100`) |
+| `kern.nvgpstate` | current P-state as a number: 0 = P0, 8 = P8. Upstream builds (2.6 included) publish the driver's raw bitmask (P0 = `0x1`, P8 = `0x100`) |
 | `kern.nvgpstateidx` | always 1, meaning `nvgpstate` is a number; builds without this key publish the bitmask |
 | `kern.nvgutilfb` `nvgutilenc` `nvgutildec` | memory-bandwidth / encoder / decoder utilisation |
 | `kern.nvgutiljpg` `nvgutilofa` | JPEG / optical-flow engine utilisation |
@@ -107,7 +107,7 @@ Driver builds tested on an RTX 5080 (GB203) with the
 
 | Driver | Status | Binding table |
 |---|---|---|
-| 2.5.4 – 3.2 | ✅ | 16 built in, matched by binary |
+| 2.5.4 – 3.2 | ✅ | 17 built in (this fork adds 3.0.3-nvk), matched by binary |
 | anything else | automatic | layout read from disk (on by default); refused if it cannot be decoded |
 
 That range covers upstream 2.6.x / 2.7.x / 2.8 / 2.8.1 / 2.9 / 3.0 / 3.1 / 3.2, plus the 3.0.4 – 3.0.5 and 3.2
