@@ -38,6 +38,8 @@ SYMBOLS = [
     ("linkRusd", "_gpuRusdInitPhysical_KERNEL", "re-sends the RUSD address to the GSP"),
     ("lock", "_rmapiLockAcquire", "RM API lock, required around every RM call"),
     ("unlock", "_rmapiLockRelease", "RM API unlock"),
+    ("gpuLock", "_rmGpuLocksAcquire", "GPU lock, required around RM_API::Control on physicalRmApi"),
+    ("gpuUnlock", "_rmGpuLocksRelease", "GPU unlock"),
     ("pmEnter", "_nv_xnu_pm_enter", "NVRM's system-sleep gate"),
     ("pmExit", "_nv_xnu_pm_exit", ""),
 ]

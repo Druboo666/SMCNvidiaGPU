@@ -352,6 +352,9 @@ struct NvrmApi {
     void (*unlock)(void);
     int (*pmEnter)(void);
     void (*pmExit)(int counted);
+    /* Optional: known for the build's own driver only. Without them RM takes the lock itself, with a warning. */
+    int (*gpuLock)(unsigned int flags, unsigned int module);
+    int (*gpuUnlock)(unsigned int flags, void *pDpcGpu);
 };
 static NvrmApi gApi;
 static UInt64 gNvrmBase = 0;
@@ -397,6 +400,9 @@ struct NvrmTable {
     UInt32 offClient;    UInt32 offSubdevice;
     UInt64 offPhysRmapi; UInt64 offRmapiControl;
     UInt64 offUsdMemdesc; UInt64 offUsdMapbuffer; UInt64 offUsdData;
+    /* Absent (0) from the archived tables. */
+    UInt64 gpuLockOff = 0;   const unsigned char *sigGpuLock = nullptr;
+    UInt64 gpuUnlockOff = 0; const unsigned char *sigGpuUnlock = nullptr;
 };
 
 static const NvrmTable kCurrentTable = {
@@ -412,6 +418,8 @@ static const NvrmTable kCurrentTable = {
     OFF_HINTERNAL_CLIENT, OFF_HINTERNAL_SUBDEVICE,
     OFF_PHYSICAL_RMAPI, OFF_RMAPI_CONTROL,
     OFF_USD_PMEMDESC, OFF_USD_PMAPBUFFER, OFF_USD_DATA,
+    NVRM_OFF_gpuLock, NVRM_SIG_gpuLock,
+    NVRM_OFF_gpuUnlock, NVRM_SIG_gpuUnlock,
 };
 
 /* Layout in force for the table that matched. Every table carries its own, because the fields moved
@@ -456,6 +464,13 @@ static bool nvrm_apply_table(UInt64 anchor, const NvrmTable &t)
     gApi.unlock = (void (*)(void))(uintptr_t)(base + t.unlockOff);
     gApi.pmEnter = (int (*)(void))(uintptr_t)(base + t.pmInOff);
     gApi.pmExit = (void (*)(int))(uintptr_t)(base + t.pmOutOff);
+    gApi.gpuLock = nullptr;
+    gApi.gpuUnlock = nullptr;
+    if (t.gpuLockOff && t.gpuUnlockOff && sig_matches(base + t.gpuLockOff, t.sigGpuLock) &&
+        sig_matches(base + t.gpuUnlockOff, t.sigGpuUnlock)) {
+        gApi.gpuLock = (int (*)(unsigned int, unsigned int))(uintptr_t)(base + t.gpuLockOff);
+        gApi.gpuUnlock = (int (*)(unsigned int, void *))(uintptr_t)(base + t.gpuUnlockOff);
+    }
     nvrm_use_layout(t);
     gNvrmBase = base;
     {
@@ -883,6 +898,20 @@ static int nvsens_rm_call(Body body)
     return status;
 }
 
+/* RM_API::Control on physicalRmApi goes straight to the GSP and wants the GPU lock as well. Called with only the
+ * API lock, RM logs "RPC locking violation" and takes it by itself; if we cannot take it, leave that to RM. */
+template <typename Body>
+static int nvsens_rm_control(Body body)
+{
+    return nvsens_rm_call([&] {
+        bool locked = gApi.gpuLock && gApi.gpuUnlock && gApi.gpuLock(0 /* GPUS_LOCK_FLAGS_NONE */, RMSG_MODULE_WORKITEM) == 0;
+        int status = body();
+        if (locked)
+            gApi.gpuUnlock(0, nullptr);
+        return status;
+    });
+}
+
 /* ---- kext ------------------------------------------------------------------------------------------ */
 
 /* PCIe generation and lane count do not come from RUSD (its gen-info word only carries the generation).
@@ -906,7 +935,7 @@ static void nvsmc_read_pcie_bus(void *pGpu)
     params.list[1].index = 0x07u;   /* PCIE_GPU_LINK_CTRL_STATUS */
     typedef int (*rm_control_t)(void *, UInt32, UInt32, UInt32, void *, UInt32);
     rm_control_t fn = (rm_control_t)(uintptr_t)control;
-    int status = nvsens_rm_call([&] {
+    int status = nvsens_rm_control([&] {
         return fn((void *)(base + gOffPhysRmapi), hClient, hSub, 0x20801823u, &params, sizeof params);
     });
     if (status != 0 || params.count < 2 || params.list[1].data == 0)
@@ -1340,7 +1369,7 @@ bool SMCNvidiaGPU::requestPoll()
     typedef int (*rm_control_t)(void *pRmApi, UInt32 hClient, UInt32 hObject, UInt32 cmd, void *pParams, UInt32 size);
     rm_control_t fn = (rm_control_t)(uintptr_t)control;
 
-    int status = nvsens_rm_call([&] {
+    int status = nvsens_rm_control([&] {
         return fn((void *)(base + gOffPhysRmapi), hClient, hSubdevice,
                   NV2080_CTRL_CMD_INTERNAL_SET_DATA_POLL, &params, sizeof(params));
     });
@@ -1348,7 +1377,7 @@ bool SMCNvidiaGPU::requestPoll()
         SMCNVG_LOG("set_data_poll(mask 0x%llx) rejected (0x%x), retrying with 0x5b",
                    (unsigned long long)params.polledDataMask, status);
         params.polledDataMask = kFallbackMask;
-        status = nvsens_rm_call([&] {
+        status = nvsens_rm_control([&] {
             return fn((void *)(base + gOffPhysRmapi), hClient, hSubdevice,
                       NV2080_CTRL_CMD_INTERNAL_SET_DATA_POLL, &params, sizeof(params));
         });
@@ -1400,7 +1429,7 @@ static bool nvsmc_rm_call_gpu(void *pGpu, UInt32 cmd, void *params, UInt32 size,
     }
     typedef int (*rm_control_t)(void *pRmApi, UInt32 hClient, UInt32 hObject, UInt32 cmd, void *pParams, UInt32 size);
     rm_control_t fn = (rm_control_t)(uintptr_t)control;
-    int status = nvsens_rm_call([&] {
+    int status = nvsens_rm_control([&] {
         return fn((void *)(base + gOffPhysRmapi), hClient, hSubdevice, cmd, params, size);
     });
     if (statusOut) *statusOut = status;
